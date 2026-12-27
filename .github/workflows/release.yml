@@ -1,17 +1,14 @@
 name: CI and release
 
+# Runs only when started by hand: Actions > "CI and release" > Run workflow. On main
+# it tests and then publishes; on any other branch it only tests.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
-# A new push to a pull request replaces its running checks. Other runs are never
-# cancelled, because they may be in the middle of publishing.
+# Runs are never cancelled, because they may be in the middle of publishing.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -54,12 +51,11 @@ jobs:
         if: matrix.node-version == 24
         run: pnpm check-package
 
-  # Publishes the version in package.json to npm. Start it by hand: Actions >
-  # "CI and release" > Run workflow, on main. It creates no git tag or GitHub release.
+  # Publishes the version in package.json to npm. It creates no git tag or GitHub release.
   release:
     # Publishing must never outrun a red test suite.
     needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # id-token: write lets GitHub mint the OIDC token npm exchanges for a short-lived
     # publish credential — no NPM_TOKEN secret required. Provenance is generated

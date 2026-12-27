@@ -48,4 +48,4 @@ Package manager is **pnpm** (see `packageManager` in package.json). Node >= 22.
 - Strict TypeScript; Biome enforces lint + format (config in `biome.json`). Run `pnpm format` before committing.
 - Tests use Vitest with `globals: true`; add tests next to the feature in `src/__tests__/`.
 - Every user-facing change needs an entry in `CHANGELOG.md`, under the version it will ship in. To release, set that version in `package.json` (`npm version <major|minor|patch> --no-git-tag-version`), merge it to `main`, then start the "CI and release" workflow by hand on `main`. It publishes the version in `package.json` to npm via OIDC trusted publishing (no `NPM_TOKEN`; provenance is automatic) and creates no git tag or GitHub release. Requires a Trusted Publisher configured on npmjs.com pointing at this repo + `release.yml`.
-- Git hooks (husky): pre-commit runs Biome on staged files; pre-push runs lint + typecheck + tests.
+- Git hooks (husky): pre-commit runs Biome on staged files; pre-push runs lint + typecheck + tests. CI does not run on pushes or pull requests; start "CI and release" by hand on a branch to test it there (on `main` it also publishes).
