@@ -1,5 +1,37 @@
 # gql-query-builder
 
+## 5.0.0
+
+### Major Changes
+
+- Throw a `TypeError` for variable keys, argument names, types and `default` keys that are not GraphQL names or type references, instead of writing them into the document.
+  
+  If you set a default value through `type` (`{ type: "Int = 10" }`), use the `default` option instead: `{ type: "Int", default: 10 }`.
+
+- Throw a `TypeError` where data was lost or replaced without notice:
+
+  - One variable key with two different values, such as `posts` with `{ first: 1 }` next to `comments` with `{ first: 2 }`. Only one value was sent, for both. Use another key and set the argument with `name`: `{ firstComments: { value: 2, name: "first" } }`.
+  - Plain objects and dates as variables, which were sent as `undefined`. Wrap them: `{ review: { value: { stars: 5 }, type: "ReviewInput" } }`.
+  - `NaN`, `Infinity`, `Map` and `Set` in `default`, which have no GraphQL literal.
+
+- `NestedField.variables` is now typed as `VariableOptions` and optional. It was `QueryBuilderOptions[]`, which did not match what the library accepts.
+
+### Patch Changes
+
+- Rewrite the internals around one shared document renderer. Small documents build 1.1 to 1.7 times faster than in 4.0.1, large ones 2 to 3 times. `query()` now skips `null` and other falsy entries in an array of operations instead of throwing.
+- Build with tsdown (tsup is no longer maintained) and update development tooling: TypeScript 7, Vitest 5 and Biome 2.6. Changesets is no longer used for releases. The published file names and exports are unchanged.
+- Fix documents that servers rejected:
+
+  - `subscription()` and the AppSync adapters now declare and send the variables of nested operations, as `query()` and `mutation()` already did. This includes variables of an inline fragment that only a named fragment uses.
+  - Plain arrays are now sent, and declared as lists: `variables: { ids: [1, 2] }` gives `$ids: [Int]`. Before, it gave `$ids: String` and sent `undefined`.
+  - The type of a list no longer depends on its first item only: `[1, 2.5]` is `[Float]` and `[null, 1]` is `[Int]`.
+  - `subscription()` and the AppSync adapters no longer write an empty selection for operations without `fields`.
+  - Dates in `default` are written as ISO strings instead of `{}`.
+
+- Nested operations no longer need a `variables` key. Without one, they threw `fields.forEach is not a function`.
+- Variables that a custom query adapter adds in `queriesBuilder()` are now declared and sent.
+- A variable with the key `__proto__` is sent like any other. Before, it replaced the prototype of the returned `variables` object.
+
 ## 4.0.1
 
 ### Patch Changes

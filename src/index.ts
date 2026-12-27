@@ -10,12 +10,12 @@ import type {
   QueryAdapterConstructor,
   SubscriptionAdapterConstructor,
 } from "./adapters/types";
+import { renderFragments } from "./selection";
 import type {
   AdapterConfig,
   OperationResult,
   QueryBuilderOptions,
 } from "./types";
-import { queryFragmentsMap } from "./utils";
 
 /**
  * Appends `config.fragments` definitions to the generated document. Applied at
@@ -26,7 +26,7 @@ function withFragments(
   result: OperationResult,
   config?: AdapterConfig
 ): OperationResult {
-  const fragments = queryFragmentsMap(config?.fragments);
+  const fragments = renderFragments(config?.fragments);
   return fragments ? { ...result, query: result.query + fragments } : result;
 }
 
@@ -128,6 +128,7 @@ export type {
   SubscriptionAdapter,
   SubscriptionAdapterConstructor,
 } from "./adapters/types";
+export { GraphQLRaw, rawGraphQL, toGraphQLLiteral } from "./syntax";
 export type {
   AdapterConfig,
   Fields,
@@ -142,4 +143,3 @@ export type {
   VariableOptions,
 } from "./types";
 export { isNestedField } from "./types";
-export { GraphQLRaw, rawGraphQL, toGraphQLLiteral } from "./utils";

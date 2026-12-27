@@ -6,8 +6,8 @@ A simple helper function to generate GraphQL queries using plain JavaScript Obje
 <img src="https://img.shields.io/npm/dt/gql-query-builder?label=Downloads" alt="downloads" />
 </a>
 
-<a href="https://github.com/atulmy/gql-query-builder/actions/workflows/ci.yml">
-<img src="https://github.com/atulmy/gql-query-builder/actions/workflows/ci.yml/badge.svg" alt="CI status" />
+<a href="https://github.com/atulmy/gql-query-builder/actions/workflows/release.yml">
+<img src="https://github.com/atulmy/gql-query-builder/actions/workflows/release.yml/badge.svg" alt="CI status" />
 </a>
 
 ## Install
@@ -92,7 +92,7 @@ subscription(options: object)
     <td>Object</td>
     <td>No</td>
     <td>
-      { key: value } eg: <code>{ id: 1 }</code>
+      { key: value } eg: <code>{ id: 1 }</code> or <code>{ ids: [1, 2] }</code>. Wrap objects and dates: <code>{ review: { value: { stars: 5 }, type: 'ReviewInput' } }</code>
       <br/><br/>
       { key: { value: value, required: true, type: GQL type, list: true, name: argument name } eg:
       <br />
@@ -109,6 +109,23 @@ subscription(options: object)
 
   </tbody>
 </table>
+
+### Untrusted input
+
+Only variable **values** are safe to take from users. `operation`, `fields`, `config`, the keys of `variables`, and descriptor options such as `type`, `name` and `default` shape the generated document, so they must come from your own code.
+
+Write the keys yourself and wrap request data in `{ value: ... }`, so that an object sent by a user is never read as a descriptor:
+
+```javascript
+// Unsafe: the sender picks the argument names, or sends { value, type, name } instead of a string
+gql.query({ operation: 'userLogin', variables: req.body })
+gql.query({ operation: 'userLogin', variables: { email: req.body.email } })
+
+// Safe
+gql.query({ operation: 'userLogin', variables: { email: { value: req.body.email, type: 'String' } } })
+```
+
+Variable keys, `name`, `type` and the keys of `default` objects throw a `TypeError` when they are not valid GraphQL names or types. This does not stop a sender from picking a different valid name, so the rule above still applies.
 
 ### Adapter
 
@@ -493,7 +510,7 @@ query SomethingIDidInMyAdapter {
 }
 ```
 
-Take a peek at [DefaultQueryAdapter](src/adapters/default-query-adapter.ts) to get an understanding of how to make a new adapter.
+See [Custom adapters](docs/api.md#custom-adapters) for how to make a new adapter.
 
 [↑ all examples](#examples)
 
@@ -626,7 +643,7 @@ mutation SomethingIDidInMyAdapter {
 
 [↑ all examples](#examples)
 
-Take a peek at [DefaultMutationAdapter](src/adapters/default-mutation-adapter.ts) to get an understanding of how to make a new adapter.
+See [Custom adapters](docs/api.md#custom-adapters) for how to make a new adapter.
 
 #### Mutation (with operation name):
 
@@ -711,7 +728,7 @@ subscription SomethingIDidInMyAdapter {
 }
 ```
 
-Take a peek at [DefaultSubscriptionAdapter](src/adapters/default-subscription-adapter.ts) to get an understanding of how to make a new adapter.
+See [Custom adapters](docs/api.md#custom-adapters) for how to make a new adapter.
 
 [↑ all examples](#examples)
 
@@ -949,7 +966,7 @@ pnpm install && pnpm dev   # → http://localhost:5173
 
 # Development
 
-This repo uses [pnpm](https://pnpm.io), [Biome](https://biomejs.dev) for lint/format, [Vitest](https://vitest.dev) for tests, [tsup](https://tsup.egg.sh) for the dual ESM/CJS build, and [Changesets](https://github.com/changesets/changesets) for releases.
+This repo uses [pnpm](https://pnpm.io), [Biome](https://biomejs.dev) for lint/format, [Vitest](https://vitest.dev) for tests, and [tsdown](https://tsdown.dev) for the dual ESM/CJS build.
 
 ```bash
 pnpm install       # install dependencies
@@ -957,10 +974,9 @@ pnpm test          # run the test suite
 pnpm lint          # lint + format check
 pnpm typecheck     # TypeScript, no emit
 pnpm build         # build ESM + CJS + types into dist/
-pnpm changeset     # describe your change for the next release
 ```
 
-Every user-facing PR should include a changeset. Merging to `main` opens/updates an automated "Version Packages" PR; merging that publishes to npm. Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC).
+Every user-facing PR should add an entry to `CHANGELOG.md`. To release, set the new version in `package.json`, merge it to `main`, then run the "CI and release" workflow on `main` from the Actions tab. Publishing uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC).
 
 A compact, machine-friendly API reference lives in [docs/api.md](docs/api.md); agent/LLM entry points are [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 

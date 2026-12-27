@@ -1,50 +1,94 @@
-name: Release
+name: CI and release
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+# A new push to a pull request replaces its running checks. Other runs are never
+# cancelled, because they may be in the middle of publishing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# id-token: write lets GitHub mint the OIDC token npm exchanges for a short-lived
-# publish credential — no NPM_TOKEN secret required. Provenance is generated
-# automatically as a result. Requires a Trusted Publisher configured on npmjs.com
-# for this package, pointing at this repo + workflow file (release.yml).
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
+# Actions are pinned to commits, since a tag can be moved to other code. To update
+# one, replace both the commit and the version in the comment.
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24, 26]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Validate package exports
+        # The packed artifact is identical across Node versions; validate once.
+        if: matrix.node-version == 24
+        run: pnpm check-package
+
+  # Publishes the version in package.json to npm. Start it by hand: Actions >
+  # "CI and release" > Run workflow, on main. It creates no git tag or GitHub release.
+  release:
+    # Publishing must never outrun a red test suite.
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # id-token: write lets GitHub mint the OIDC token npm exchanges for a short-lived
+    # publish credential — no NPM_TOKEN secret required. Provenance is generated
+    # automatically as a result. Requires a Trusted Publisher configured on npmjs.com
+    # for this package, pointing at this repo + workflow file: renaming release.yml
+    # breaks publishing until that setting is changed too.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
       # Trusted publishing needs npm CLI >= 11.5.1; the version bundled with the
-      # runner is older, so upgrade it before changeset publish shells out to npm.
-      - name: Upgrade npm for trusted publishing
-        run: npm install -g npm@latest
+      # runner may be older. An exact version, because it runs with permission to
+      # publish: `latest` could be a new major or a compromised release.
+      - name: Install npm for trusted publishing
+        run: npm install -g npm@11.21.3
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Publishing must never outrun a red test suite: the changesets action
-      # below publishes independently of the CI workflow's status.
-      - name: Verify before release
-        run: pnpm lint && pnpm typecheck && pnpm test
-
-      - name: Create release PR or publish to npm
-        uses: changesets/action@v1
-        with:
-          publish: pnpm release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Fails if this version is already on npm: bump it in package.json first.
+      - name: Publish to npm
+        run: pnpm release

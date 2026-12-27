@@ -25,7 +25,8 @@ export type Fields = Array<string | object | NestedField>;
 /** A nested operation (sub-selection with its own variables) or an inline fragment. */
 export type NestedField = {
   operation: string;
-  variables: QueryBuilderOptions[];
+  /** Variables of the nested operation: plain values or descriptor objects. */
+  variables?: VariableOptions;
   fields: Fields;
   fragment?: boolean | null;
 };
@@ -108,15 +109,21 @@ export type IOperation = Operation;
 
 /** Narrows a field entry to a {@link NestedField} (nested operation or inline fragment). */
 export function isNestedField(value: unknown): value is NestedField {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
   return (
-    (Object.hasOwn(value, "operation") &&
-      Object.hasOwn(value, "variables") &&
-      Object.hasOwn(value, "fields")) ||
-    (Object.hasOwn(value, "operation") &&
-      Object.hasOwn(value, "fragment") &&
-      Object.hasOwn(value, "fields"))
+    typeof value === "object" &&
+    value !== null &&
+    Object.hasOwn(value, "operation") &&
+    Object.hasOwn(value, "fields") &&
+    (Object.hasOwn(value, "variables") ||
+      Object.hasOwn(value, "fragment") ||
+      isOperation((value as NestedField).operation))
+  );
+}
+
+/** Tells an operation from the selection of a field that is called "operation". */
+function isOperation(value: unknown): boolean {
+  return (
+    typeof value === "string" ||
+    typeof (value as Operation | null)?.name === "string"
   );
 }
